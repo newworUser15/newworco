@@ -14,6 +14,7 @@ Site vitrine et portail client de NEWWOR Consulting, installable comme une PWA (
 - `supabase_schema_v4.sql` — a executer une seule fois APRES les trois scripts ci-dessus : expose l'email du client (`clients.email`) pour l'espace equipe (bouton "Envoyer le rapport par email")
 - `supabase_schema_v5.sql` — a executer une seule fois APRES les quatre scripts ci-dessus : chat en direct (bulle flottante cote visiteur, gestion des conversations cote espace equipe)
 - `supabase_schema_v6.sql` — a executer une seule fois APRES les cinq scripts ci-dessus : validation manuelle des inscriptions (`clients.status`)
+- `supabase_schema_v7.sql` — a executer APRES les six scripts ci-dessus : correction de securite (regles d'ecriture des clients) et creation des devis / factures
 
 ## Backend (Supabase)
 Le portail client (devis, factures, tickets, authentification) est branche sur un projet
@@ -32,7 +33,8 @@ doit rester strictement cote serveur.
 Mise en route (une seule fois) :
 1. Ouvrir le projet Supabase → SQL Editor → coller le contenu de `supabase_schema.sql` → Run.
 2. Coller et executer `supabase_schema_v2.sql`, puis `supabase_schema_v3.sql`, puis
-   `supabase_schema_v4.sql`, puis `supabase_schema_v5.sql`, puis `supabase_schema_v6.sql`
+   `supabase_schema_v4.sql`, puis `supabase_schema_v5.sql`, puis `supabase_schema_v6.sql`,
+   puis `supabase_schema_v7.sql`
    (dans cet ordre — les scripts sont rejouables sans erreur si l'un d'eux a deja ete execute
    en partie).
 3. Verifier dans Authentication → Providers que "Email" est active (active par defaut) et
@@ -178,6 +180,16 @@ de la session temporaire ouverte par le lien et invitee a se reconnecter normale
 - Pour un compte equipe (staff) que vous gerez vous-meme, inutile de passer par cet email : vous
   pouvez definir le mot de passe directement dans Supabase → Authentication → Users → fiche du
   compte → "Reset password" (saisie directe, sans lien).
+
+## Ce qu'un client peut ecrire (`supabase_schema_v7.sql`)
+- **Fiche client** : aucune modification. Statut et type sont reserves a l'equipe.
+- **Devis** : demande d'un devis non chiffre (compte approuve). Accepter / refuser un devis `pending`
+  passe par les fonctions `accept_quote` / `refuse_quote` ; l'acceptation cree la facture.
+- **Factures** : lecture seule. Le paiement en ligne n'existe pas encore ; l'equipe marque une
+  facture comme payee dans Supabase (Table Editor → `invoices` → `status` = `paid`).
+- **Tickets** : creation, messages signes `client`, note de satisfaction.
+- **Chiffrer un devis** (en attendant un ecran equipe) : Table Editor → `quotes` → renseigner
+  `amount` et passer `status` a `pending`.
 
 ## Bibliotheques vendorisees (`assets/vendor/`)
 Le site utilise React, ReactDOM et Babel Standalone (pour transformer le JSX directement dans le

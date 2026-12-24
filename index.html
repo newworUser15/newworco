@@ -644,9 +644,9 @@
               <div>Total</div><div>{{ currentInvoice.amount }} €</div>
             </div>
           </div>
-          <div style="display: flex; gap: 12px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 12px;">
             <sc-if value="{{ currentInvoice.isUnpaid }}" hint-placeholder-val="{{ false }}">
-              <button class="nwr-btn" onClick="{{ payCurrentInvoice }}" style="background: {{ success }}; color: #fff; border: none; padding: 12px 22px; border-radius: 6px; font-size: 14px; font-weight: 600;">Payer maintenant</button>
+              <div style="align-self: center; font-size: 13px; color: {{ textMuted }};">Paiement en ligne bientôt disponible — contactez-nous pour régler cette facture.</div>
             </sc-if>
             <button class="nwr-btn" onClick="{{ downloadInvoicePdf }}" style="background: #fff; color: {{ navy900 }}; border: 1px solid {{ border }}; padding: 12px 22px; border-radius: 6px; font-size: 14px; font-weight: 600;">Télécharger le PDF</button>
           </div>
@@ -1651,32 +1651,21 @@ class Component extends DCLogic {
   }
 
   async acceptQuote(quoteId) {
-    const q = this.state.quotes.find(x => x.id === quoteId);
-    if (!q) return;
-    const { error } = await window.__sb.from('quotes').update({ status: 'accepted', accepted_at: new Date().toISOString() }).eq('id', quoteId);
-    if (error) { this.showToast("Impossible d'accepter ce devis pour le moment."); return; }
-    const { data: inv, error: invErr } = await window.__sb.from('invoices')
-      .insert({ client_id: q.client_id, quote_id: q.id, ref: 'F-' + Date.now(), amount: q.amount, status: 'unpaid' })
-      .select().single();
+    // La base accepte le devis et cree la facture en une seule operation (supabase_schema_v7.sql).
+    const { data: inv, error } = await window.__sb.rpc('accept_quote', { p_quote_id: quoteId });
+    if (error || !inv) { this.showToast("Impossible d'accepter ce devis pour le moment."); return; }
     this.setState({
       quotes: this.state.quotes.map(x => x.id === quoteId ? { ...x, status: 'accepted' } : x),
-      invoices: invErr || !inv ? this.state.invoices : [inv, ...this.state.invoices]
+      invoices: [inv, ...this.state.invoices]
     });
     this.showToast('Devis accepté — une facture a été générée dans votre espace Factures.');
   }
 
   async refuseQuote(quoteId) {
-    const { error } = await window.__sb.from('quotes').update({ status: 'refused' }).eq('id', quoteId);
+    const { error } = await window.__sb.rpc('refuse_quote', { p_quote_id: quoteId });
     if (error) { this.showToast('Impossible de refuser ce devis pour le moment.'); return; }
     this.setState({ quotes: this.state.quotes.map(q => q.id === quoteId ? { ...q, status: 'refused' } : q) });
     this.showToast('Devis refusé.');
-  }
-
-  async payInvoice(invoiceId) {
-    const { error } = await window.__sb.from('invoices').update({ status: 'paid' }).eq('id', invoiceId);
-    if (error) { this.showToast('Paiement impossible pour le moment.'); return; }
-    this.setState({ invoices: this.state.invoices.map(i => i.id === invoiceId ? { ...i, status: 'paid' } : i) });
-    this.showToast('Paiement simulé effectué avec succès.');
   }
 
   async createQuoteRequest() {
@@ -2282,7 +2271,7 @@ class Component extends DCLogic {
       refuseCurrentQuote: () => this.refuseQuote(s.selectedQuoteId),
       downloadQuotePdf: () => this.showToast('Téléchargement du PDF — fonctionnalité à venir.'),
       downloadInvoicePdf: () => this.showToast('Téléchargement du PDF — fonctionnalité à venir.'),
-      payCurrentInvoice: () => this.payInvoice(s.selectedInvoiceId),
+      toast: s.toast,
       ticketSearch: s.ticketSearch, setTicketSearch: (e) => this.setState({ ticketSearch: e.target.value }),
       filterAllBg: chipFor(s.ticketStatusFilter === 'all').bg, filterAllColor: chipFor(s.ticketStatusFilter === 'all').color,
       filterOpenBg: chipFor(s.ticketStatusFilter === 'open').bg, filterOpenColor: chipFor(s.ticketStatusFilter === 'open').color,
